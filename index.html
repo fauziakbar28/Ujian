@@ -691,50 +691,51 @@ async function testMistralAPI() {
   if (!state.mistralKey) { alert('⚠️ Mistral API Key kosong!'); return; }
   alert('🔄 Menguji Mistral...');
   try {
-    const result = await callProvider('mistral', 'Balas dengan JSON: {"test": true}');
+    // Prompt yang lebih "memaksa" JSON murni
+    const prompt = 'Respond with ONLY this exact JSON, nothing else: {"test": true, "provider": "mistral"}';
+    const result = await callProvider('mistral', prompt);
     const parsed = JSON.parse(result);
     document.getElementById('mistralStatus').textContent = '✅ Aktif';
     document.getElementById('mistralStatus').className = 'provider-status provider-ok';
-    alert('✅ MISTRAL BERHASIL!\n\nResponse: ' + JSON.stringify(parsed));
+    alert('✅ MISTRAL BERHASIL!\n\nResponse: ' + JSON.stringify(parsed, null, 2));
   } catch (err) {
     document.getElementById('mistralStatus').textContent = '❌ Gagal';
     document.getElementById('mistralStatus').className = 'provider-status provider-fail';
-    alert('❌ MISTRAL GAGAL!\n\nError: ' + err.message);
+    alert('❌ MISTRAL GAGAL!\n\nError: ' + err.message + '\n\n💡 Coba klik "Test Semua Provider" untuk auto-detect yang jalan.');
   }
 }
-
 async function testGroqAPI() {
   if (!state.groqKey) { alert('⚠️ Groq API Key kosong!'); return; }
   alert('🔄 Menguji Groq...');
   try {
-    const result = await callProvider('groq', 'Balas dengan JSON: {"test": true}');
+    const prompt = 'Respond with ONLY this exact JSON, nothing else: {"test": true, "provider": "groq"}';
+    const result = await callProvider('groq', prompt);
     const parsed = JSON.parse(result);
     document.getElementById('groqStatus').textContent = '✅ Aktif';
     document.getElementById('groqStatus').className = 'provider-status provider-ok';
-    alert('✅ GROQ BERHASIL!\n\nResponse: ' + JSON.stringify(parsed));
+    alert('✅ GROQ BERHASIL!\n\nResponse: ' + JSON.stringify(parsed, null, 2));
   } catch (err) {
     document.getElementById('groqStatus').textContent = '❌ Gagal';
     document.getElementById('groqStatus').className = 'provider-status provider-fail';
     alert('❌ GROQ GAGAL!\n\nError: ' + err.message);
   }
 }
-
 async function testGeminiAPI() {
   if (!state.geminiKey) { alert('⚠️ Gemini API Key kosong!'); return; }
   alert('🔄 Menguji Gemini...');
   try {
-    const result = await callProvider('gemini', 'Balas dengan JSON: {"test": true}');
+    const prompt = 'Respond with ONLY this exact JSON, nothing else: {"test": true, "provider": "gemini"}';
+    const result = await callProvider('gemini', prompt);
     const parsed = JSON.parse(result);
     document.getElementById('geminiStatus').textContent = '✅ Aktif';
     document.getElementById('geminiStatus').className = 'provider-status provider-ok';
-    alert('✅ GEMINI BERHASIL!\n\nResponse: ' + JSON.stringify(parsed));
+    alert('✅ GEMINI BERHASIL!\n\nResponse: ' + JSON.stringify(parsed, null, 2));
   } catch (err) {
     document.getElementById('geminiStatus').textContent = '❌ Gagal';
     document.getElementById('geminiStatus').className = 'provider-status provider-fail';
     alert('❌ GEMINI GAGAL!\n\nError: ' + err.message);
   }
 }
-
 // Test all providers and auto-select the best one
 async function testAllProviders() {
   const summary = document.getElementById('providerSummary');
@@ -815,7 +816,7 @@ async function callProvider(providerKey, prompt) {
     try {
       console.log(`🔄 ${provider.name} mencoba: ${model}`);
       
-      let response, data;
+      let response, data, text;
       
       if (providerKey === 'gemini') {
         response = await fetch(`${provider.endpoint}/${model}:generateContent?key=${apiKey}`, {
@@ -823,7 +824,7 @@ async function callProvider(providerKey, prompt) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 800 }
+            generationConfig: { temperature: 0.1, maxOutputTokens: 800 }
           })
         });
         data = await response.json();
@@ -838,16 +839,10 @@ async function callProvider(providerKey, prompt) {
           throw new Error('Respons kosong');
         }
         
-        let text = data.candidates[0].content.parts[0].text;
-        text = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-        
-        try { JSON.parse(text); } catch (e) { throw new Error('Bukan JSON valid'); }
-        
-        localStorage.setItem('workingModel_' + providerKey, model);
-        return text;
+        text = data.candidates[0].content.parts[0].text;
         
       } else {
-        // Mistral & Groq (OpenAI-compatible format)
+        // Mistral & Groq (OpenAI-compatible)
         response = await fetch(provider.endpoint, {
           method: 'POST',
           headers: {
@@ -857,12 +852,11 @@ async function callProvider(providerKey, prompt) {
           body: JSON.stringify({
             model: model,
             messages: [
-              { role: 'system', content: 'Anda adalah asisten yang selalu merespons dalam format JSON valid tanpa markdown.' },
-              { role: 'user', content: prompt }
+              { role: 'system', content: 'You MUST respond with ONLY a valid JSON object. No explanation, no markdown, no code fences. Just pure JSON.' },
+              { role: 'user', content: prompt + '\n\nIMPORTANT: Respond with ONLY the JSON object. Nothing else.' }
             ],
-            temperature: 0.3,
-            max_tokens: 800,
-            response_format: { type: 'json_object' }
+            temperature: 0.1,
+            max_tokens: 800
           })
         });
         data = await response.json();
@@ -875,14 +869,73 @@ async function callProvider(providerKey, prompt) {
           throw new Error(lastError);
         }
         
-        let text = data.choices?.[0]?.message?.content || '';
-        text = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-        
-        try { JSON.parse(text); } catch (e) { throw new Error('Bukan JSON valid'); }
-        
-        localStorage.setItem('workingModel_' + providerKey, model);
-        return text;
+        text = data.choices?.[0]?.message?.content || '';
       }
+      
+      // === PARSING JSON YANG ROBUST ===
+      // Langkah 1: Coba parse langsung
+      try {
+        const parsed = JSON.parse(text);
+        localStorage.setItem('workingModel_' + providerKey, model);
+        console.log(`✅ ${provider.name} model aktif: ${model}`);
+        return JSON.stringify(parsed); // Return sebagai string JSON
+      } catch (e) {
+        console.warn(`⚠️ Direct parse gagal, coba extract JSON...`);
+      }
+      
+      // Langkah 2: Hapus markdown code fences
+      let cleaned = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      try {
+        const parsed = JSON.parse(cleaned);
+        localStorage.setItem('workingModel_' + providerKey, model);
+        return JSON.stringify(parsed);
+      } catch (e) {
+        console.warn(`⚠️ Cleaned parse gagal, coba regex extract...`);
+      }
+      
+      // Langkah 3: Extract JSON dengan regex (cari { ... } atau [ ... ])
+      const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          localStorage.setItem('workingModel_' + providerKey, model);
+          console.log(`✅ ${provider.name} model aktif: ${model} (via regex)`);
+          return JSON.stringify(parsed);
+        } catch (e) {
+          console.warn(`⚠️ Regex parse gagal`);
+        }
+      }
+      
+      // Langkah 4: Coba cari array JSON
+      const arrayMatch = cleaned.match(/\[[\s\S]*\]/);
+      if (arrayMatch) {
+        try {
+          const parsed = JSON.parse(arrayMatch[0]);
+          localStorage.setItem('workingModel_' + providerKey, model);
+          return JSON.stringify(parsed);
+        } catch (e) {
+          console.warn(`⚠️ Array parse gagal`);
+        }
+      }
+      
+      // Langkah 5: Coba fix common JSON issues
+      let fixed = cleaned
+        .replace(/,\s*([}\]])/g, '$1')  // Hapus trailing comma
+        .replace(/'/g, '"')              // Ganti single quote ke double
+        .replace(/(\w+):/g, '"$1":')     // Tambah quote ke key
+        .replace(/":\s*'([^']*)'/g, '": "$1"'); // Fix value single quote
+      
+      try {
+        const parsed = JSON.parse(fixed);
+        localStorage.setItem('workingModel_' + providerKey, model);
+        console.log(`✅ ${provider.name} model aktif: ${model} (via fix)`);
+        return JSON.stringify(parsed);
+      } catch (e) {
+        console.warn(`⚠️ Fixed parse gagal`);
+      }
+      
+      // Jika semua gagal, throw error dengan teks asli untuk debug
+      throw new Error(`Bukan JSON valid. Respons AI: "${text.substring(0, 200)}"`);
       
     } catch (err) {
       lastError = err.message;
@@ -893,7 +946,6 @@ async function callProvider(providerKey, prompt) {
   
   throw new Error(`Semua model ${provider.name} gagal: ${lastError}`);
 }
-
 // Main AI function: auto-select best provider
 async function callAI(prompt) {
   // Try preferred provider first
