@@ -290,8 +290,9 @@
         <div class="quiz-card">
           <h3>🤖 Gemini AI API Key</h3>
           <div class="alert alert-info"><strong>Cara mendapatkan API Key:</strong><br>1. Buka <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com/app/apikey</a><br>2. Login dengan akun Google → Klik "Create API Key"<br>3. Salin dan tempel di bawah ini (gratis)</div>
-          <div class="form-group"><label>Gemini API Key</label><input type="password" id="geminiKey" placeholder="AIza..."></div>
+          <div class="form-group"><label>Gemini API Key</label><input type="password" id="geminiKey" placeholder="AIza... atau AQ..."></div>
           <button class="btn btn-primary" onclick="saveGeminiKey()">💾 Simpan API Key</button>
+          <button class="btn btn-info" onclick="testGeminiAPI()" style="margin-left:10px;">🔍 Test API Key</button>
         </div>
         <div class="quiz-card">
           <h3>💾 Backup & Restore Data</h3>
@@ -336,7 +337,6 @@
 </div>
 
 <script>
-// ==================== KONFIGURASI ====================
 const firebaseConfig = {
   apiKey: "AIzaSyBaoc77J6B3Mgqjas0aGSLVvN9kLhm_eGc",
   authDomain: "aplikasi-kuis-smkn2dompu.firebaseapp.com",
@@ -360,7 +360,6 @@ let state = {
 
 let db = null;
 
-// ==================== FIREBASE INIT ====================
 try {
   firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
@@ -369,7 +368,6 @@ try {
   console.error('❌ Firebase init error:', err);
 }
 
-// ==================== PARTICLES ====================
 function createParticles() {
   const container = document.getElementById('particles');
   if (!container) return;
@@ -383,7 +381,6 @@ function createParticles() {
   }
 }
 
-// ==================== NAVIGATION ====================
 function showSection(id) {
   console.log('📍 Navigasi ke:', id);
   try {
@@ -423,7 +420,6 @@ function setupNavigation() {
   console.log('✅ Navigation setup done');
 }
 
-// ==================== SYNC BADGES ====================
 function updateSyncBadges(online) {
   const badges = document.querySelectorAll('.sync-badge');
   badges.forEach(b => {
@@ -450,7 +446,6 @@ function updateNavBadges() {
   }
 }
 
-// ==================== FIREBASE LISTENERS ====================
 function setupFirebaseListeners() {
   if (!db) {
     console.warn('Firebase DB not available');
@@ -521,7 +516,6 @@ function updateDashboard() {
   }
 }
 
-// ==================== INIT ====================
 window.addEventListener('load', () => {
   console.log('🚀 App loading...');
   createParticles();
@@ -601,7 +595,6 @@ function applySchoolLogo() {
   }
 }
 
-// ==================== LOGO & LOADING ====================
 function handleLogoUpload(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -640,7 +633,6 @@ function hideLoading() {
   if (overlay) overlay.classList.add('hidden');
 }
 
-// ==================== SETTINGS ====================
 function saveTeacherInfo() {
   state.teacher = { name: document.getElementById('teacherName').value, email: document.getElementById('teacherEmail').value };
   localStorage.setItem('teacher', JSON.stringify(state.teacher));
@@ -655,9 +647,43 @@ function saveEmailJS() {
 }
 
 function saveGeminiKey() {
-  state.geminiKey = document.getElementById('geminiKey').value;
+  state.geminiKey = document.getElementById('geminiKey').value.trim();
   localStorage.setItem('geminiKey', state.geminiKey);
   alert('✅ API Key Gemini tersimpan!');
+}
+
+async function testGeminiAPI() {
+  if (!state.geminiKey) {
+    alert('⚠️ API Key kosong! Isi dulu di kolom di atas.');
+    return;
+  }
+  
+  alert('🔄 Menguji koneksi ke Gemini API...');
+  
+  try {
+    const prompt = 'Hanya balas dengan: {"test": true}';
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${state.geminiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      }
+    );
+    
+    const data = await response.json();
+    console.log('📦 Test API Response:', data);
+    
+    if (data.error) {
+      alert('❌ GAGAL!\n\nError: ' + data.error.message + '\n\n💡 Solusi:\n- Cek API Key benar\n- Generate ulang di aistudio.google.com');
+    } else {
+      alert('✅ BERHASIL!\n\nAPI Key Anda VALID dan terhubung ke Gemini API.');
+    }
+  } catch (err) {
+    alert('❌ Error koneksi: ' + err.message);
+  }
 }
 
 function exportAllData() {
@@ -707,7 +733,6 @@ async function resetAllData() {
   } catch (err) { alert('❌ Gagal: ' + err.message); }
 }
 
-// ==================== QUESTIONS ====================
 function addQuestion() {
   state.currentQuestions.push({
     id: 'q_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
@@ -736,7 +761,6 @@ function updateMatch(qIdx, pIdx, side, value) { state.currentQuestions[qIdx].mat
 function addMatchPair(qIdx) { state.currentQuestions[qIdx].matchPairs.push({left: '', right: ''}); renderQuestions(); }
 function removeMatchPair(qIdx, pIdx) { if (state.currentQuestions[qIdx].matchPairs.length <= 2) { alert('Minimal 2 pasangan!'); return; } state.currentQuestions[qIdx].matchPairs.splice(pIdx, 1); renderQuestions(); }
 
-// ==================== IMPORT (EXCEL/CSV/JSON) ====================
 function setupDragDropImport() {
   const zone = document.getElementById('importZone');
   if (!zone) return;
@@ -909,7 +933,6 @@ function confirmImportQuestions() {
 
 function cancelImportQuestions() { state.pendingImportQuestions = []; document.getElementById('importPreview').classList.add('hidden'); document.getElementById('importQuestionsFile').value = ''; }
 
-// ==================== CLOUDINARY & RENDER ====================
 async function handleImageUpload(event, qIdx) {
   const file = event.target.files[0];
   if (!file) return;
@@ -963,7 +986,6 @@ function renderQuestions() {
 
 function escapeHtml(str) { if (!str) return ''; return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
-// ==================== ZOOM ====================
 let zoomState = { scale: 1, x: 0, y: 0, isDragging: false, startX: 0, startY: 0 };
 function openZoom(imageSrc) { const modal = document.getElementById('zoomModal'); const img = document.getElementById('zoomImage'); if (!modal || !img) return; img.src = imageSrc; resetZoom(); modal.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
 function closeZoom(event) { if (event && event.target !== event.currentTarget && !event.target.classList.contains('zoom-close')) return; document.getElementById('zoomModal').classList.add('hidden'); document.body.style.overflow = ''; resetZoom(); }
@@ -982,7 +1004,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeZoom(); if (e.key === '+' || e.key === '=') zoomIn(); if (e.key === '-') zoomOut(); });
 
-// ==================== EXPORT DOCX ====================
 function exportToDocx(quizId) {
   const quiz = state.quizzes.find(q => q.id === quizId);
   if (!quiz) return;
@@ -1019,7 +1040,6 @@ function exportToDocx(quizId) {
 
 function getTypeName(type) { const names = {pg: 'Pilihan Ganda', bs: 'Benar/Salah', esai: 'Esai', match: 'Pencocokan', multi: 'Jawaban Lebih dari Satu'}; return names[type] || type; }
 
-// ==================== AI GENERATE ====================
 async function generateWithAI() {
   if (!state.geminiKey) { alert('⚠️ Masukkan API Key Gemini di Pengaturan!'); return; }
   const topic = document.getElementById('aiTopic').value.trim();
@@ -1053,7 +1073,6 @@ async function generateWithAI() {
   btn.classList.remove('btn-loading'); btn.disabled = false;
 }
 
-// ==================== SAVE QUIZ ====================
 async function saveQuiz() {
   const title = document.getElementById('quizTitle').value.trim();
   const subject = document.getElementById('quizSubject').value.trim();
@@ -1088,7 +1107,6 @@ function resetForm() {
   renderQuestions();
 }
 
-// ==================== QUIZ LIST & RESULTS ====================
 function renderQuizList() {
   const container = document.getElementById('quizListContainer');
   if (!container) return;
@@ -1162,7 +1180,6 @@ function loadResults() {
   container.innerHTML = html;
 }
 
-// ==================== MODAL DETAIL + PENILAIAN (REVISI) ====================
 function showDetail(result, quiz) {
   let html = `<h3>Detail: ${escapeHtml(result.studentName)} (${escapeHtml(result.studentNIS || '-')})</h3>`;
 
@@ -1215,7 +1232,6 @@ function showDetail(result, quiz) {
   recalcModalTotal(result.id);
 }
 
-// ==================== PRATINJAU TOTAL REAL-TIME ====================
 function recalcModalTotal(resultId) {
   const result = state.results.find(r => r.id === resultId); if (!result) return;
   const quiz = state.quizzes.find(q => q.id === result.quizId); if (!quiz) return;
@@ -1234,82 +1250,192 @@ function recalcModalTotal(resultId) {
   const s = document.getElementById('modal_total_score'); if (s) s.textContent = final.toFixed(1);
 }
 
-// ==================== HELPER PANGGIL GEMINI (fallback multi-model) ====================
 async function geminiText(prompt) {
+  if (!state.geminiKey) throw new Error('API Key Gemini kosong. Isi di menu Setting dulu!');
+  
   let lastError = null;
+  
   for (const model of AI_MODELS) {
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 800 } })
-      });
+      console.log(`🔄 Mencoba model: ${model}`);
+      
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.3,
+              maxOutputTokens: 800
+            }
+          })
+        }
+      );
+
       const data = await response.json();
-      if (data.error) { lastError = data.error.message; if (/high demand|not found|not available/i.test(data.error.message)) continue; throw new Error(data.error.message); }
-      if (!data.candidates?.[0]?.content) throw new Error('Respons API tidak valid.');
-      let text = data.candidates[0].content.parts[0].text || '';
+      console.log(`📦 Response dari ${model}:`, data);
+      
+      if (data.error) {
+        lastError = data.error.message;
+        console.error(`❌ Error dari ${model}:`, data.error);
+        
+        if (/not found|not available|404/i.test(data.error.message)) {
+          console.warn(`⚠️ Model ${model} tidak tersedia, coba model lain...`);
+          continue;
+        }
+        if (/429|rate limit|quota/i.test(data.error.message)) {
+          console.warn(`⚠️ Rate limit, tunggu 2 detik...`);
+          await new Promise(r => setTimeout(r, 2000));
+          continue;
+        }
+        throw new Error(data.error.message);
+      }
+      
+      if (!data.candidates?.[0]?.content?.parts?.[0]?.text) {
+        throw new Error('Respons AI kosong atau tidak valid');
+      }
+      
+      let text = data.candidates[0].content.parts[0].text;
       text = text.replace(/```json/gi, '').replace(/```/g, '').trim();
+      
+      try {
+        JSON.parse(text);
+      } catch (e) {
+        console.warn('⚠️ AI tidak return JSON valid:', text.substring(0, 200));
+        throw new Error('Format respons AI bukan JSON');
+      }
+      
       return text;
-    } catch (err) { lastError = err.message; continue; }
+      
+    } catch (err) {
+      lastError = err.message;
+      console.error(`❌ Error model ${model}:`, err.message);
+      continue;
+    }
   }
-  throw new Error(lastError || 'Semua model AI sibuk');
+  
+  throw new Error(lastError || 'Semua model AI gagal');
 }
 
-// ==================== 2) NILAI ESAI OLEH AI (prompt murah-hati) ====================
 async function gradeEssaysWithAI(resultId, quizId) {
-  if (!state.geminiKey) { alert('⚠️ Masukkan API Key Gemini di Pengaturan dulu!'); return; }
-  const result = state.results.find(r => r.id === resultId); if (!result) return;
-  const quiz = state.quizzes.find(q => q.id === quizId); if (!quiz) return;
+  if (!state.geminiKey) {
+    alert('⚠️ API Key Gemini kosong!\n\nSilakan isi di menu ⚙️ Setting → Gemini AI API Key dulu.');
+    showSection('settings');
+    return;
+  }
+  
+  const result = state.results.find(r => r.id === resultId);
+  if (!result) { alert('❌ Data hasil tidak ditemukan!'); return; }
+  
+  const quiz = state.quizzes.find(q => q.id === quizId);
+  if (!quiz) { alert('❌ Data kuis tidak ditemukan!'); return; }
 
-  const essays = result.answers.map(a => ({ a, q: (quiz.questions || []).find(x => x.id === a.questionId && x.type === 'esai') })).filter(x => x.q);
-  if (essays.length === 0) { alert('Tidak ada soal esai.'); return; }
+  const essays = result.answers
+    .map(a => ({ a, q: (quiz.questions || []).find(x => x.id === a.questionId && x.type === 'esai') }))
+    .filter(x => x.q);
+  
+  if (essays.length === 0) {
+    alert('Tidak ada soal esai untuk dinilai.');
+    return;
+  }
 
   const aiBtn = document.getElementById('aiGradeBtn');
   const svBtn = document.getElementById('saveAllBtn');
   const prog = document.getElementById('aiProgress');
-  aiBtn.disabled = true; svBtn.disabled = true; aiBtn.classList.add('btn-loading');
+  
+  aiBtn.disabled = true;
+  svBtn.disabled = true;
+  aiBtn.classList.add('btn-loading');
+  prog.textContent = '(0/' + essays.length + ')';
 
   let ok = 0, fail = 0;
+  const errors = [];
+
   for (let i = 0; i < essays.length; i++) {
     const { a, q } = essays[i];
     prog.textContent = `(${i + 1}/${essays.length})`;
+    
     try {
-      const prompt = `Anda adalah asisten guru yang menilai jawaban esai siswa dengan pendekatan SUPORTIF, MURAH HATI, dan MENGHARGAI USAHA.
+      const prompt = `Anda adalah guru yang menilai esai dengan MURAH HATI dan SUPORTIF.
 
-PRINSIP PENILAIAN (WAJIB DIIKUTI):
-1. Menghargai Setiap Usaha (Skor Dasar/Memaafkan): Jika siswa sudah mencoba menjawab—meskipun kurang tepat atau singkat—mereka TETAP mendapat poin apresiasi (minimal sekitar 25%-30% dari skor maksimal) selama jawaban TIDAK KOSONG.
-2. Fokus pada Poin Positif: Cari kata kunci atau pemahaman dasar yang tersirat di balik kalimat siswa, JANGAN mencocokkan kata per kata dengan kunci jawaban.
-3. Jika jawaban siswa KOSONG atau hanya tanda "-", berikan skor 0.
-4. Skor maksimal soal ini = ${q.weight}. Berikan skor angka (boleh pecahan 0.5) antara 0 dan ${q.weight}.
+ATURAN:
+1. Jika siswa MENCOBA menjawab (tidak kosong), beri minimal 25-30% dari skor maksimal
+2. Cari kata kunci/pemahaman dasar, JANGAN cocokkan kata per kata
+3. Jika jawaban KOSONG atau hanya "-", beri skor 0
+4. Skor maksimal: ${q.weight}
 
-DATA SOAL:
-Pertanyaan: ${q.text}
-Kunci Jawaban / Pedoman: ${q.essayAnswer || '(tidak ada pedoman, nilai berdasarkan pemahaman umum)'}
-Jawaban Siswa: ${a.answer}
+SOAL:
+Pertanyaan: ${q.text.substring(0, 300)}
+Kunci: ${q.essayAnswer ? q.essayAnswer.substring(0, 200) : '(tidak ada)'}
+Jawaban Siswa: ${a.answer ? a.answer.substring(0, 500) : '(kosong)'}
 
-FORMAT OUTPUT: Balas HANYA JSON valid tanpa markdown, format:
-{"score": <angka>, "feedback": "<umpan balik singkat & membangun dalam Bahasa Indonesia, sebutkan poin positif yang ditemukan dan 1 saran perbaikan>"}`;
+RESPON HANYA JSON:
+{"score": <angka 0-${q.weight}>, "feedback": "<1 kalimat positif + 1 saran>"}`;
 
       const raw = await geminiText(prompt);
       let parsed;
-      try { parsed = JSON.parse(raw); }
-      catch (_) { const m = raw.match(/\{[\s\S]*\}/); parsed = m ? JSON.parse(m[0]) : null; }
-      if (!parsed || typeof parsed.score !== 'number') throw new Error('Format AI tidak dikenali');
+      
+      try {
+        parsed = JSON.parse(raw);
+      } catch (_) {
+        const m = raw.match(/\{[\s\S]*\}/);
+        parsed = m ? JSON.parse(m[0]) : null;
+      }
+      
+      if (!parsed || typeof parsed.score !== 'number') {
+        throw new Error('Format JSON tidak valid: ' + raw.substring(0, 100));
+      }
 
       let sc = Math.max(0, Math.min(q.weight, Math.round(parsed.score * 2) / 2));
+      
       const inp = document.getElementById('essay_input_' + a.questionId);
       if (inp) inp.value = sc;
+      
       const fb = document.getElementById('essay_feedback_' + a.questionId);
-      if (fb) { fb.style.display = 'block'; fb.innerHTML = `🤖 <b>AI:</b> ${escapeHtml(String(sc))}/${q.weight} — ${escapeHtml(parsed.feedback || '')}`; }
+      if (fb) {
+        fb.style.display = 'block';
+        fb.innerHTML = `🤖 <b>AI:</b> ${escapeHtml(String(sc))}/${q.weight} — ${escapeHtml(parsed.feedback || 'Tidak ada feedback')}`;
+      }
+      
       ok++;
-    } catch (err) { fail++; console.error('AI grade error:', err); }
+      console.log(`✅ Soal ${i+1} dinilai: ${sc}/${q.weight}`);
+      
+    } catch (err) {
+      fail++;
+      errors.push(`Soal ${i+1}: ${err.message}`);
+      console.error(`❌ Soal ${i+1} gagal:`, err);
+      
+      const fb = document.getElementById('essay_feedback_' + a.questionId);
+      if (fb) {
+        fb.style.display = 'block';
+        fb.style.color = '#dc3545';
+        fb.innerHTML = `❌ <b>Gagal:</b> ${escapeHtml(err.message.substring(0, 100))}`;
+      }
+    }
+    
     recalcModalTotal(resultId);
   }
 
-  aiBtn.classList.remove('btn-loading'); aiBtn.disabled = false; svBtn.disabled = false; prog.textContent = '';
-  alert(`🤖 AI selesai menilai ${ok} esai${fail ? ` (${fail} gagal)` : ''}.\n\nSilakan REVIEW & sesuaikan angka jika perlu, lalu klik "💾 Simpan Semua Penilaian".`);
+  aiBtn.classList.remove('btn-loading');
+  aiBtn.disabled = false;
+  svBtn.disabled = false;
+  prog.textContent = '';
+  
+  let msg = `🤖 AI selesai menilai ${ok} esai`;
+  if (fail > 0) {
+    msg += ` (${fail} gagal)\n\n`;
+    msg += `Error:\n${errors.slice(0, 3).join('\n')}`;
+    if (errors.length > 3) msg += `\n...dan ${errors.length - 3} error lainnya`;
+    msg += `\n\n💡 Tips:\n- Cek API Key Gemini di menu Setting\n- Pastikan kuota API masih ada\n- Coba lagi dalam 1-2 menit jika rate limit`;
+  } else {
+    msg += '.\n\nSilakan REVIEW & sesuaikan angka jika perlu, lalu klik "💾 Simpan Semua Penilaian".';
+  }
+  
+  alert(msg);
 }
 
-// ==================== 1) SIMPAN SEMUA PENILAIAN SEKALI KLIK ====================
 async function saveAllManualScores(resultId, quizId) {
   const result = state.results.find(r => r.id === resultId); if (!result) return;
   const quiz = state.quizzes.find(q => q.id === quizId); if (!quiz) return;
@@ -1358,7 +1484,6 @@ function exportExcel(quizId) {
   XLSX.writeFile(wb, `Hasil_${quiz.title}_${Date.now()}.xlsx`);
 }
 
-// ==================== STUDENT MODE ====================
 let studentState = { quiz: null, answers: {}, startTime: null, timerInterval: null };
 
 function startStudentMode(quiz) {
